@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Competentie Advies Web App</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .spinner {
+            border-top-color: #3498db;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800">
+    <div class="container mx-auto p-4 sm:p-6 md:p-8 max-w-4xl">
+        <header class="text-center mb-8">
+            <h1 class="text-3xl sm:text-4xl font-bold text-gray-900">Competentie Advies Generator</h1>
+            <p class="text-md sm:text-lg text-gray-600 mt-2">Upload je CV en plak een vacaturetekst om een ontwikkeladvies te krijgen op basis van ECF en TMA.</p>
+        </header>
+
+        <main class="bg-white p-6 sm:p-8 rounded-2xl shadow-lg">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- CV Input -->
+                <div>
+                    <label for="cv-upload-input" class="block text-lg font-semibold mb-2 text-gray-700">Upload jouw CV</label>
+                    <div class="mt-2 flex justify-center items-center px-6 pt-5 pb-6 border-2 border-gray-300 border-dashed rounded-xl">
+                        <div class="space-y-1 text-center">
+                            <svg class="mx-auto h-12 w-12 text-gray-400" stroke="currentColor" fill="none" viewBox="0 0 48 48" aria-hidden="true">
+                                <path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+                            </svg>
+                            <div class="flex text-sm text-gray-600 justify-center">
+                                <label for="cv-upload-input" class="relative cursor-pointer bg-white rounded-md font-medium text-blue-600 hover:text-blue-500 focus-within:outline-none focus-within:ring-2 focus-within:ring-offset-2 focus-within:ring-blue-500">
+                                    <span>Upload een bestand</span>
+                                    <input id="cv-upload-input" name="cv-upload-input" type="file" class="sr-only" accept=".txt,.docx">
+                                </label>
+                            </div>
+                            <p class="text-xs text-gray-500">TXT of DOCX</p>
+                        </div>
+                    </div>
+                    <p id="cv-filename" class="text-sm text-gray-600 mt-2 h-5"></p>
+                </div>
+                <!-- Vacature Input -->
+                <div>
+                    <label for="job-input" class="block text-lg font-semibold mb-2 text-gray-700">Vacaturetekst</label>
+                    <textarea id="job-input" rows="15" class="w-full p-4 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition duration-200" placeholder="Plak hier de volledige tekst van de vacature..."></textarea>
+                    <p class="mt-2 text-xs text-gray-500">Opmerking: Het is om technische (veiligheids)redenen niet mogelijk om een link te analyseren. Kopieer en plak de tekst hierboven.</p>
+                </div>
+            </div>
+
+            <!-- Analyse Knop -->
+            <div class="mt-8 text-center">
+                <button id="analyze-button" class="bg-blue-600 text-white font-bold py-3 px-8 rounded-xl hover:bg-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-300 transition-transform transform hover:scale-105 duration-300 ease-in-out">
+                    Analyseer en geef advies
+                </button>
+            </div>
+
+            <!-- Resultaat Sectie -->
+            <div id="result-section" class="mt-10 hidden">
+                <h2 class="text-2xl sm:text-3xl font-bold mb-4 text-gray-900 border-b pb-3">Jouw Competentie Analyse</h2>
+                <div id="loading-indicator" class="flex items-center justify-center my-8 hidden">
+                    <div class="spinner w-12 h-12 rounded-full border-4 border-gray-200"></div>
+                    <p class="ml-4 text-lg text-gray-600">Een moment geduld, de analyse wordt uitgevoerd...</p>
+                </div>
+                <div id="error-message" class="hidden bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-lg" role="alert">
+                    <strong class="font-bold">Oeps!</strong>
+                    <span class="block sm:inline">Er is iets misgegaan. Controleer je invoer en probeer het opnieuw.</span>
+                </div>
+                
+                <!-- ECF Resultaten -->
+                <div id="ecf-results-container" class="hidden">
+                    <h3 class="text-2xl font-bold mt-8 mb-4 text-gray-800">European Competence Framework (ECF)</h3>
+                    <div class="my-8 w-full max-w-lg mx-auto">
+                        <canvas id="ecf-competence-chart"></canvas>
+                    </div>
+                </div>
+
+                <!-- TMA Resultaten -->
+                <div id="tma-results-container" class="hidden">
+                     <h3 class="text-2xl font-bold mt-8 mb-4 text-gray-800">Talent Motivatie Analyse (TMA)</h3>
+                    <div class="my-8 w-full max-w-lg mx-auto">
+                        <canvas id="tma-competence-chart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Advies Tekst -->
+                <div id="advice-output" class="prose max-w-none text-gray-700 leading-relaxed mt-6">
+                    <!-- Hier komt het gegenereerde advies -->
+                </div>
+            </div>
+        </main>
+
+        <footer class="text-center mt-8 text-gray-500 text-sm">
+            <p>&copy; 2025 Competentie Advies Web App. Alle rechten voorbehouden.</p>
+        </footer>
+    </div>
+
+    <script>
+        const analyzeButton = document.getElementById('analyze-button');
+        const jobInput = document.getElementById('job-input');
+        const resultSection = document.getElementById('result-section');
+        const loadingIndicator = document.getElementById('loading-indicator');
+        const adviceOutput = document.getElementById('advice-output');
+        const errorMessage = document.getElementById('error-message');
+        const cvUploadInput = document.getElementById('cv-upload-input');
+        const cvFilename = document.getElementById('cv-filename');
+        const ecfResultsContainer = document.getElementById('ecf-results-container');
+        const tmaResultsContainer = document.getElementById('tma-results-container');
+        
+        let cvText = '';
+        let ecfChart = null;
+        let tmaChart = null;
+
+        cvUploadInput.addEventListener('change', handleCvUpload);
+        analyzeButton.addEventListener('click', getCompetenceAdvice);
+
+        function handleCvUpload(event) {
+            const file = event.target.files[0];
+            if (!file) {
+                cvText = '';
+                cvFilename.textContent = '';
+                return;
+            }
+
+            cvFilename.textContent = `Geselecteerd: ${file.name}`;
+            const reader = new FileReader();
+
+            if (file.name.endsWith('.docx')) {
+                reader.onload = function(e) {
+                    const arrayBuffer = e.target.result;
+                    mammoth.extractRawText({ arrayBuffer: arrayBuffer })
+                        .then(result => { cvText = result.value; })
+                        .catch(err => {
+                            console.error('Error reading docx file:', err);
+                            showError("Kon het .docx bestand niet lezen. Probeer het als .txt op te slaan.");
+                            cvFilename.textContent = ''; cvText = ''; cvUploadInput.value = '';
+                        });
+                };
+                reader.readAsArrayBuffer(file);
+            } else if (file.name.endsWith('.txt')) {
+                reader.onload = function(e) { cvText = e.target.result; };
+                reader.readAsText(file);
+            } else {
+                showError("Ongeldig bestandsformaat. Upload a.u.b. een .txt of .docx bestand.");
+                cvFilename.textContent = ''; cvText = ''; cvUploadInput.value = '';
+            }
+        }
+
+        async function getCompetenceAdvice() {
+            const jobText = jobInput.value.trim();
+            if (!cvText || !jobText) {
+                showError("Zowel het uploaden van een CV als het invoeren van de vacaturetekst is verplicht.");
+                return;
+            }
+
+            // UI voorbereiden
+            resultSection.classList.remove('hidden');
+            loadingIndicator.classList.remove('hidden');
+            adviceOutput.innerHTML = '';
+            ecfResultsContainer.classList.add('hidden');
+            tmaResultsContainer.classList.add('hidden');
+            errorMessage.classList.add('hidden');
+            analyzeButton.disabled = true;
+            analyzeButton.classList.add('opacity-50', 'cursor-not-allowed');
+
+            if (ecfChart) ecfChart.destroy();
+            if (tmaChart) tmaChart.destroy();
+            
+            const userQuery = `
+                Analyseer het onderstaande CV en de vacaturetekst. Voer twee aparte analyses uit: één gebaseerd op het European Competence Framework (ECF) en één op de Talent Motivatie Analyse (TMA).
+
+                Geef een antwoord in een JSON-formaat. Het JSON-object moet twee hoofdeigenschappen bevatten: "ecf" en "tma". Elk van deze objecten moet de volgende structuur hebben:
+                1.  "competencies": Een array van 5 objecten. Elk object representeert een kerncompetentie en bevat:
+                    - "name": De naam van de competentie.
+                    - "vacancyScore": Het vereiste niveau (1-5) volgens de vacature.
+                    - "cvScore": Het geschatte niveau (1-5) volgens het CV.
+                2.  "adviceText": Een string met een helder, gestructureerd advies in Markdown-formaat, specifiek voor dat competentiemodel. De tekst moet de volgende secties bevatten: "Analyse van de Vacature", "Match met Jouw CV", en "Top 3 Ontwikkeladvies".
+
+                **BELANGRIJK:** Het volledige antwoord MOET één enkel, geldig JSON-object zijn zonder markdown of opmaak buiten de "adviceText" strings. Zorg ervoor dat de analyses voor ECF en TMA duidelijk gescheiden zijn.
+
+                ---
+                **CV Tekst:**
+                ${cvText}
+
+                **Vacaturetekst:**
+                ${jobText}
+            `;
+
+            try {
+                const rawResponse = await callGeminiAPI(userQuery);
+                const cleanResponse = rawResponse.replace(/```json/g, '').replace(/```/g, '').trim();
+                const parsedResponse = JSON.parse(cleanResponse);
+
+                if (parsedResponse.ecf && parsedResponse.tma) {
+                    // ECF verwerken
+                    ecfChart = createRadarChart('ecf-competence-chart', parsedResponse.ecf.competencies);
+                    ecfResultsContainer.classList.remove('hidden');
+                    
+                    // TMA verwerken
+                    tmaChart = createRadarChart('tma-competence-chart', parsedResponse.tma.competencies);
+                    tmaResultsContainer.classList.remove('hidden');
+
+                    // Advies samenvoegen en tonen
+                    const fullAdvice = `
+                        <h3 class="text-2xl font-bold mt-8 mb-4 text-gray-800 border-b pb-2">Analyse: European Competence Framework (ECF)</h3>
+                        ${parsedResponse.ecf.adviceText}
+                        <hr class="my-10 border-gray-300">
+                        <h3 class="text-2xl font-bold mt-8 mb-4 text-gray-800 border-b pb-2">Analyse: Talent Motivatie Analyse (TMA)</h3>
+                        ${parsedResponse.tma.adviceText}`;
+                    displayAdvice(fullAdvice);
+
+                } else {
+                    throw new Error("Ongeldige datastructuur ontvangen van de API.");
+                }
+
+            } catch (error) {
+                console.error('Verwerking mislukt:', error);
+                showError('De analyse kon niet worden voltooid. Het antwoord had een onverwacht formaat.');
+            } finally {
+                loadingIndicator.classList.add('hidden');
+                analyzeButton.disabled = false;
+                analyzeButton.classList.remove('opacity-50', 'cursor-not-allowed');
+            }
+        }
+
+        async function callGeminiAPI(userQuery) {
+            const apiKey = "";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+            const payload = {
+                contents: [{ parts: [{ text: userQuery }] }],
+                generationConfig: { responseMimeType: "application/json" }
+            };
+            
+            const response = await fetch(apiUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            if (!response.ok) throw new Error(`API request failed with status ${response.status}`);
+            const result = await response.json();
+            if (result.candidates?.[0]?.content?.parts?.[0]?.text) {
+                return result.candidates[0].content.parts[0].text;
+            } else {
+                throw new Error('Kon geen geldige content vinden in het API-antwoord.');
+            }
+        }
+
+        function createRadarChart(canvasId, competencies) {
+            const ctx = document.getElementById(canvasId).getContext('2d');
+            
+            const labels = competencies.map(c => c.name);
+            const vacancyScores = competencies.map(c => c.vacancyScore);
+            const cvScores = competencies.map(c => c.cvScore);
+
+            return new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Vereist (Vacature)',
+                        data: vacancyScores,
+                        backgroundColor: 'rgba(54, 162, 235, 0.2)',
+                        borderColor: 'rgb(54, 162, 235)',
+                        pointBackgroundColor: 'rgb(54, 162, 235)',
+                    }, {
+                        label: 'Jouw Score (CV)',
+                        data: cvScores,
+                        backgroundColor: 'rgba(255, 99, 132, 0.2)',
+                        borderColor: 'rgb(255, 99, 132)',
+                        pointBackgroundColor: 'rgb(255, 99, 132)',
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    scales: {
+                        r: {
+                            suggestedMin: 0,
+                            suggestedMax: 5,
+                            ticks: { stepSize: 1 },
+                             pointLabels: {
+                                font: { size: 11 }
+                            },
+                        }
+                    },
+                    plugins: { legend: { position: 'top' } }
+                }
+            });
+        }
+        
+        function displayAdvice(adviceText) {
+            let html = adviceText
+                .replace(/^### (.*$)/gim, '<h4 class="text-xl font-bold mt-6 mb-3">$1</h4>')
+                .replace(/^\*\*([^*]+)\*\*/gim, '<strong>$1</strong>')
+                .replace(/^\* (.*$)/gim, '<li>$1</li>') 
+                .replace(/^- (.*$)/gim, '<li class="ml-5 list-disc">$1</li>')
+                .replace(/\n/g, '<br>');
+
+            html = html.replace(/<li/g, '<ul><li').replace(/(<\/li><br>(?!<li))/g, '</li></ul><br>');
+            html = html.replace(/<\/ul><br><ul>/g, '</ul><ul>'); 
+            if ((html.match(/<ul>/g) || []).length > (html.match(/<\/ul>/g) || []).length) {
+                html += '</ul>';
+            }
+            
+            adviceOutput.innerHTML = html;
+        }
+
+        function showError(message) {
+            errorMessage.classList.remove('hidden');
+            errorMessage.querySelector('span').textContent = message;
+            resultSection.classList.remove('hidden');
+            loadingIndicator.classList.add('hidden');
+            adviceOutput.innerHTML = '';
+            ecfResultsContainer.classList.add('hidden');
+            tmaResultsContainer.classList.add('hidden');
+        }
+    </script>
+</body>
+</html>
+
